@@ -33,8 +33,8 @@ jobs:
         run: docker compose exec -T app composer analyse
       - name: Prepare coverage output directory
         run: mkdir -p build/coverage
-      - name: Run feature tests with coverage
-        run: docker compose exec -T app php artisan test --testsuite=Feature --coverage --min=5 --coverage-clover=build/coverage/functional.xml --coverage-html=build/coverage/functional-html
+      - name: Run integration tests with coverage
+        run: docker compose exec -T app php artisan test --testsuite=Integration --coverage --min=5 --coverage-clover=build/coverage/integration.xml --coverage-html=build/coverage/integration-html
       - name: Upload coverage reports
         if: always()
         uses: actions/upload-artifact@v5

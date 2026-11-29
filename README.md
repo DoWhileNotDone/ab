@@ -43,16 +43,16 @@ Stop the services with `docker compose down`. MySQL data is stored locally in th
 
 ## Tests and code style
 
-Feature tests use Laravel's HTTP testing tools. The project is configured for the MySQL service used by Compose and GitHub Actions, so database-backed API tests can share that setup.
+Integration tests use Laravel's HTTP testing tools. The project is configured for the MySQL service used by Compose and GitHub Actions, so database-backed API tests can share that setup.
 
 ```sh
 docker compose exec app composer test
-docker compose exec app composer test:feature
+docker compose exec app composer test:integration
 docker compose exec app composer lint
 docker compose exec app composer analyse
 ```
 
-The feature suite includes HTTP tests for the example health route and confirms there is no default Laravel welcome page. `composer lint` checks PHP files against PSR-12 with PHP_CodeSniffer, and `composer analyse` runs PHPStan with Larastan at level 5. Add behavior-focused tests before implementation, then run the narrowest relevant suite and the full suite before finishing.
+The integration suite includes HTTP tests for the example health route and confirms there is no default Laravel welcome page. `composer lint` checks PHP files against PSR-12 with PHP_CodeSniffer, and `composer analyse` runs PHPStan with Larastan at level 5. Add behavior-focused tests before implementation, then run the narrowest relevant suite and the full suite before finishing.
 
 ## Execute API requests
 
@@ -60,4 +60,4 @@ Install the recommended extensions from `.vscode/extensions.json`, including RES
 
 ## GitHub
 
-The repository includes a GitHub Actions workflow that builds and runs this project's Docker Compose services, then runs Composer, migrations, dependency auditing, PSR-12, PHPStan, and the feature suite with a coverage threshold inside the PHP container. It uses the checked-in Dockerfiles and Compose configuration; the images are built on the GitHub runner and do not need to be published to a registry. The HTML and Clover coverage reports are uploaded as the `php-coverage` workflow artifact. To publish this folder, create an empty GitHub repository and add it as the `origin` remote before pushing.
+The repository includes a GitHub Actions workflow that builds and runs this project's Docker Compose services, then runs Composer, migrations, dependency auditing, PSR-12, PHPStan, and the integration suite with a coverage threshold inside the PHP container. It uses the checked-in Dockerfiles and Compose configuration; the images are built on the GitHub runner and do not need to be published to a registry. The HTML and Clover coverage reports are uploaded as the `php-coverage` workflow artifact. To publish this folder, create an empty GitHub repository and add it as the `origin` remote before pushing.

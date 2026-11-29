@@ -33,7 +33,7 @@
     },
     "scripts": {
         "test": "@php artisan test",
-        "test:feature": "@php artisan test --testsuite=Feature",
+        "test:integration": "@php artisan test --testsuite=Integration",
         "lint": "@php vendor/bin/phpcs --standard=.phpcs.xml",
         "analyse": "@php vendor/bin/phpstan analyse --no-progress",
         "post-autoload-dump": [
