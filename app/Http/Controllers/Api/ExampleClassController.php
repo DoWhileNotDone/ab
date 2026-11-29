@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Events\ExampleClassCreated;
+use App\Events\ExampleClassDeleted;
+use App\Events\ExampleClassUpdated;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ExampleClassRequest;
 use App\Models\ExampleClass;
@@ -17,8 +20,11 @@ class ExampleClassController extends Controller
 
     public function store(ExampleClassRequest $request): JsonResponse
     {
+        $exampleClass = ExampleClass::query()->create($request->validated());
+        ExampleClassCreated::dispatch($exampleClass->getAttributes());
+
         return response()->json(
-            ExampleClass::query()->create($request->validated()),
+            $exampleClass,
             Response::HTTP_CREATED,
         );
     }
@@ -31,13 +37,16 @@ class ExampleClassController extends Controller
     public function update(ExampleClassRequest $request, ExampleClass $exampleClass): JsonResponse
     {
         $exampleClass->update($request->validated());
+        $exampleClass->refresh();
+        ExampleClassUpdated::dispatch($exampleClass->getAttributes());
 
-        return response()->json($exampleClass->refresh());
+        return response()->json($exampleClass);
     }
 
     public function destroy(ExampleClass $exampleClass): Response
     {
         $exampleClass->delete();
+        ExampleClassDeleted::dispatch($exampleClass->getAttributes());
 
         return response()->noContent();
     }

@@ -20,7 +20,7 @@ docker compose up --build -d
 docker compose exec app php artisan migrate
 ```
 
-This starts Nginx, PHP-FPM, and MySQL. Keep the services running while developing; add `-d` to `docker compose up --build` to run them in the background. The API is available at <http://localhost:8080/api/health>. `GET /up` is Laravel's framework health endpoint.
+This starts Nginx, PHP-FPM, MySQL, and Mailpit. Keep the services running while developing; add `-d` to `docker compose up --build` to run them in the background. The API is available at <http://localhost:8080/api/health>. `GET /up` is Laravel's framework health endpoint. Example-class create, update, and delete notifications are sent to `MAIL_ADMIN_ADDRESS` (default `admin@example.com`) through Mailpit. View captured emails at <http://localhost:8025>.
 
 ## Laravel Boost MCP
 

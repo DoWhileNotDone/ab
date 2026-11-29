@@ -2,8 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Events\ExampleClassCreated;
+use App\Events\ExampleClassDeleted;
+use App\Events\ExampleClassUpdated;
+use App\Mail\ExampleClassChangeNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class ExampleClassTest extends TestCase
@@ -48,6 +54,75 @@ class ExampleClassTest extends TestCase
 
         $this->getJson('/api/example-classes/' . $created['id'])
             ->assertNotFound();
+    }
+
+    public function testExampleClassChangesDispatchEventsWithTheChangedModel(): void
+    {
+        Event::fake([
+            ExampleClassCreated::class,
+            ExampleClassUpdated::class,
+            ExampleClassDeleted::class,
+        ]);
+
+        $created = $this->postJson('/api/example-classes', [
+            'name' => 'Created Example',
+        ])->assertCreated()->json();
+
+        Event::assertDispatched(
+            ExampleClassCreated::class,
+            fn (ExampleClassCreated $event): bool => $event->exampleClass['name'] === 'Created Example',
+        );
+
+        $this->putJson('/api/example-classes/' . $created['id'], [
+            'name' => 'Updated Example',
+        ])->assertOk();
+
+        Event::assertDispatched(
+            ExampleClassUpdated::class,
+            fn (ExampleClassUpdated $event): bool => $event->exampleClass['name'] === 'Updated Example',
+        );
+
+        $this->deleteJson('/api/example-classes/' . $created['id'])->assertNoContent();
+
+        Event::assertDispatched(
+            ExampleClassDeleted::class,
+            fn (ExampleClassDeleted $event): bool => $event->exampleClass['name'] === 'Updated Example',
+        );
+    }
+
+    public function testExampleClassChangesEmailAdmin(): void
+    {
+        Mail::fake();
+
+        $created = $this->postJson('/api/example-classes', [
+            'name' => 'Created Example',
+        ])->assertCreated()->json();
+
+        $this->putJson('/api/example-classes/' . $created['id'], [
+            'name' => 'Updated Example',
+        ])->assertOk();
+
+        $this->deleteJson('/api/example-classes/' . $created['id'])->assertNoContent();
+
+        Mail::assertSent(ExampleClassChangeNotification::class, 3);
+        Mail::assertSent(
+            ExampleClassChangeNotification::class,
+            fn (ExampleClassChangeNotification $mail): bool => $mail->action === 'created'
+                && $mail->exampleClass['name'] === 'Created Example'
+                && $mail->hasTo('admin@example.com'),
+        );
+        Mail::assertSent(
+            ExampleClassChangeNotification::class,
+            fn (ExampleClassChangeNotification $mail): bool => $mail->action === 'updated'
+                && $mail->exampleClass['name'] === 'Updated Example'
+                && $mail->hasTo('admin@example.com'),
+        );
+        Mail::assertSent(
+            ExampleClassChangeNotification::class,
+            fn (ExampleClassChangeNotification $mail): bool => $mail->action === 'deleted'
+                && $mail->exampleClass['name'] === 'Updated Example'
+                && $mail->hasTo('admin@example.com'),
+        );
     }
 
     public function testNameMustBeAtMostFiftyAlphanumericOrWhitespaceCharacters(): void

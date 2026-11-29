@@ -16,6 +16,8 @@ return [
 
     'default' => env('MAIL_MAILER', 'log'),
 
+    'admin_address' => env('MAIL_ADMIN_ADDRESS', 'admin@example.com'),
+
     /*
     |--------------------------------------------------------------------------
     | Mailer Configurations
