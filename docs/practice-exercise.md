@@ -1,80 +1,67 @@
-# Mock interview exercise: school room bookings
+# Practice exercise plan: building room bookings
 
-This is a fictional practice prompt, not a prediction of the interview task. It is intentionally small and leaves some details open so you can practise clarifying requirements before choosing a design.
+Use this exercise to practise clarifying requirements, designing a small Laravel API, and implementing behavior incrementally with tests. Work through the plan in order and explain assumptions as you go.
 
-## How to practise
+## Exercise brief
 
-For a realistic run, read only the **Prompt to reveal** section first. Ask a friend to play the interviewer and reveal details from **Clarifications** only when you ask a relevant question. If practising alone, write down your questions and assumptions before reading the clarifications.
+A building has many rooms. A user can book a room for a time period. The building is open every day from **09:00 to 20:00**. Each room has a capacity. A room cannot have overlapping active bookings. A booking can be cancelled, but cannot be edited.
 
-Use the [interview checklist](./README.md) to work through the prompt. Talk through your reasoning, keep the first implementation small, and stop to review what you have built. Do not treat the optional extension as required.
+Provide an API route that lets a user check availability by supplying a date, start time, end time, and minimum capacity. It returns rooms that are free for the entire requested period, meet the capacity requirement, and fall within the building's opening hours.
 
-## Prompt to reveal
+For this first version, do not consider accessibility, room resources, variable opening hours, or editing bookings.
 
-School staff currently coordinate room bookings informally. Build a small backend HTTP API that lets staff create a booking for a room and view bookings for that room.
+## Acceptance criteria
 
-A booking should identify the room, the organizer, and when the booking starts and ends. Use PHP and MySQL. There is no need for a UI, authentication, or external services.
+- Rooms belong to a building and have a positive capacity.
+- A booking belongs to one room and one user and has a start and end date-time.
+- A room is unavailable when an active booking overlaps the requested period. Adjacent bookings are allowed: one may end exactly when the next begins.
+- Cancelled bookings do not block availability or a new booking.
+- A booking must have a valid, increasing time range and fit inside 09:00–20:00 on the given date.
+- Availability accepts `date`, `time_from`, `time_to`, and `max_capacity`, and returns only rooms that satisfy all criteria.
+- A booking can be cancelled; there is no update/edit operation.
+- Invalid input produces a validation response; a request with no matches succeeds with an empty collection.
 
-Before coding, talk through what you understand, what you would clarify, and how you would approach a first useful slice. You do not need to build a complete production system.
+## Design references
 
-## Clarifications
+- [Model architecture diagram](./diagrams/model-architecture.md)
+- [Availability API route diagram](./diagrams/availability-route.md)
 
-Reveal these only in response to questions, or have the practice partner choose a few to volunteer as the conversation develops.
+## Questions and assumptions to settle
 
-### Domain rules
+Confirm these before implementation, or state a clear assumption and invite correction:
 
-- Room names are supplied as text; there is no separate room catalogue to manage.
-- A room must not have two active bookings whose time ranges overlap.
-- A booking ending at the exact time another starts is allowed.
-- Start and end are ISO 8601 date-times with offsets. Treat the represented instants consistently when comparing bookings and persisting them.
-- Past bookings are allowed; there is no rule that a booking must be in the future.
-- Room and organizer are required, non-empty strings. The organizer is a label, not a user account.
+- Is there one building initially, or should the API accept a building identifier?
+- Which timezone defines the building's 09:00–20:00 hours? For a simple exercise, use the configured application timezone consistently.
+- Is the user already authenticated? If authentication is out of scope, agree how a user is identified when creating a booking rather than silently trusting arbitrary user IDs.
+- What response shape and status codes should booking creation and cancellation use?
+- Should cancelling an already-cancelled booking be treated as success or as a conflict?
 
-### API behavior
+Keep the opening hours fixed every day for this exercise. Do not add holiday calendars, variable schedules, authentication, resources, accessibility attributes, booking edits, or a frontend unless the interviewer expands the scope.
 
-- Creating a booking should return the created booking and an appropriate success status.
-- A time conflict should be distinguishable from invalid input.
-- Listing bookings for a room with no matches should return an empty collection, not an error.
-- The list should be ordered by start time, earliest first.
-- There is no requirement to filter or paginate the list in the initial version.
+## Suggested implementation plan
 
-### Optional extension
+1. **Restate the behavior.** Confirm the acceptance criteria and clarify timezone, user identification, and cancellation behavior.
+2. **Sketch the model and request flow.** Use the diagrams above. Keep the model small: building, room, user, and booking. Represent cancellation with a nullable `cancelled_at` value so the booking record remains available for history.
+3. **Write a failing feature test for availability.** Cover a matching free room, a room below the requested capacity, an overlapping active booking, a cancelled booking, no matches, and the 09:00/20:00 boundaries.
+4. **Implement the minimal schema and relationships.** Add only the fields and foreign keys needed for the agreed behavior. Keep the fixed daily hours simple; do not introduce a weekly schedule model.
+5. **Add request validation and the availability query.** Use a Form Request for the date, times, and positive capacity. Find rooms with sufficient capacity and no active booking overlapping the requested interval. Use half-open interval logic: existing `starts_at < requested ends_at` and existing `ends_at > requested starts_at`.
+6. **Create and cancel bookings test-first.** Add tests for successful booking, rejecting a conflict, cancelling a booking, and ensuring a cancelled booking no longer blocks availability. Do not add update routes.
+7. **Keep Laravel responsibilities clear.** Use API routes, focused controllers, Form Requests, Eloquent relationships, and API Resources if response shaping warrants one. Avoid service/repository abstractions unless the implementation demonstrates a real need.
+8. **Validate the result.** Run the focused feature test first, then `docker compose exec app composer test`, `docker compose exec app composer test:integration`, `docker compose exec app composer lint`, and `docker compose exec app composer analyse` as time permits. Review the diff and verify the success, validation, boundary, conflict, and cancellation cases.
 
-If the core behavior is working and there is time, add a way to cancel a booking by its identifier. A cancelled booking should no longer block a new booking for the same room and time. Ask how cancellation should appear in the API and data model before implementing it.
+The availability route is expected to be similar to:
 
-## Questions to ask before coding
+```http
+GET /api/rooms/availability?date=2026-11-29&time_from=10:00&time_to=11:30&max_capacity=4
+```
 
-Use your own questions first. These are examples of useful uncertainties to resolve:
+Return a successful JSON collection of matching rooms, including an empty collection when none are available. Agree the exact response fields before coding.
 
-- Can the same room have overlapping bookings?
-- Are adjacent bookings allowed when one ends exactly as another begins?
-- What should happen when the requested time range conflicts?
-- What format and timezone should date-times use?
-- Should an unknown room be an error, or can bookings introduce room names?
-- What should listing return when there are no bookings?
-- Is cancellation, editing, filtering, or pagination part of the required scope?
-- Which behavior should take priority if time is limited?
+## Important edge cases
 
-Confirm the answers, summarize the acceptance criteria, and state any remaining assumptions aloud.
-
-## A reasonable practice sequence
-
-1. **Restate the goal.** Describe the two main actions and the core booking rule in your own words.
-2. **Agree on the first slice.** For example, create a booking and list a room's bookings, including validation and conflicts.
-3. **Sketch one request.** Trace input through validation and persistence to the response; identify the data fields and useful database constraints.
-4. **Name important edge cases.** Try invalid or reversed times, equal boundaries, overlapping ranges, and an empty list.
-5. **Implement incrementally.** Start with a focused test, then add the smallest route/model/database changes needed for that behavior. Run the relevant test before expanding scope.
-6. **Review and explain.** Check responses, conflict behavior, tests, and the diff. Explain what you completed, what you did not, and what you would improve next.
-
-The sequence is a guide, not a prescribed architecture. Follow the project conventions and explain the trade-offs behind the design you choose.
-
-## Self-review
-
-After a practice run, ask yourself:
-
-- Did I clarify the overlap rule and time-boundary behavior before implementing it?
-- Can I explain how the chosen persistence approach handles a conflict?
-- Did I define understandable success, validation, not-found, and conflict responses?
-- Did I cover the main behavior with focused tests?
-- Did I keep the implementation proportional to the prompt?
-- Did I communicate assumptions, progress, and test results as I worked?
-- Could I explain every part of the code and identify a sensible next improvement?
+- Reject a start time at or after the end time.
+- Reject times outside the opening window; 09:00 and 20:00 may be valid endpoints if the requested interval stays within the window.
+- A booking from 10:00–11:00 must not conflict with one from 11:00–12:00, but must conflict with any period that overlaps it.
+- Exclude cancelled bookings from the overlap check.
+- A capacity requirement must be positive, and rooms must have capacity greater than or equal to it.
+- Consider concurrent booking requests: an application-level availability check alone can race. For a production-quality extension, discuss how database transactions and locking the room during booking creation could prevent simultaneous conflicting bookings.
