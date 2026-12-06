@@ -7,4 +7,6 @@
 - Cover success paths, validation failures, and relevant edge cases. Use unit tests for isolated logic and integration tests for routes, HTTP responses, and persistence behavior.
 - Preserve Laravel's established response and error behavior; validate untrusted input and return appropriate HTTP status codes.
 - Keep the solution backend-focused. Do not add authentication, frontend features, or external integrations unless the task requires them.
-- Run the narrowest relevant PHPUnit suite, then `composer test` and `composer lint` when practical. Do not skip or weaken tests to make a change pass.
+- Run PHP, Composer, Artisan, PHPUnit, and PHP tooling in the Docker `app` service (for example, `docker compose exec app php artisan ...`); do not rely on host-installed PHP tools.
+- Run MySQL client commands in the Docker `mysql` service, or use Laravel's configured database connection from `app`; do not rely on a host-installed MySQL client.
+- Run the narrowest relevant PHPUnit suite, then `docker compose exec app composer test` and `docker compose exec app composer lint` when practical. Do not skip or weaken tests to make a change pass.
