@@ -9,8 +9,6 @@ erDiagram
     BUILDING {
         bigint id PK
         string name
-        time opens_at
-        time closes_at
     }
 
     ROOM {
@@ -22,6 +20,7 @@ erDiagram
 
     USER {
         bigint id PK
+        string name
     }
 
     BOOKING {
@@ -34,6 +33,6 @@ erDiagram
     }
 ```
 
-For this exercise, `opens_at` and `closes_at` are the same each day and default to 09:00 and 20:00. They can be constants or building settings according to the agreed single-building scope; a per-day schedule is out of scope. A non-null `cancelled_at` marks a booking that no longer blocks the room. Accessibility and room resources are intentionally omitted.
+For this exercise, opening hours are fixed constants of 09:00–20:00 every day; a per-day schedule is out of scope. A non-null `cancelled_at` marks a booking that no longer blocks the room. Accessibility and room resources are intentionally omitted.
 
-Keep `USER` minimal in this diagram: use Laravel's existing user model/table if present. A booking is associated with its user; how that user is identified or authenticated is a requirement to clarify.
+Seed one building and three users named `example user 1`, `example user 2`, and `example user 3`. Room CRUD assigns rooms to this building; clients do not provide a building ID. Authentication is out of scope; booking creation accepts the user's ID. Preserve booking history by rejecting deletion of a user or room that has bookings.

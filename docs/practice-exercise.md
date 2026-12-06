@@ -10,6 +10,7 @@ Bookings must last at least **15 minutes**.
 Provide an API route that lets a user check availability by supplying a date, start time, end time, and minimum capacity. It returns rooms that are free for the entire requested period, meet the capacity requirement, and fall within the building's opening hours.
 
 For this first version, assume there is one building and use the server's configured timezone. Authentication is out of scope: seed three users named `example user 1`, `example user 2`, and `example user 3`, and provide CRUD endpoints for users. Booking creation identifies the user by ID.
+Provide CRUD endpoints for rooms; create rooms in the single building without accepting a building ID from the client.
 
 Do not consider accessibility, room resources, variable opening hours, or editing bookings.
 
@@ -22,9 +23,12 @@ Do not consider accessibility, room resources, variable opening hours, or editin
 - A booking must have a valid, increasing time range and fit inside 09:00–20:00 on the given date.
 - A booking or availability request must cover at least 15 minutes.
 - Availability accepts `date`, `time_from`, `time_to`, and `max_capacity`, and returns only rooms that satisfy all criteria.
+- Room CRUD endpoints accept a name and positive capacity; new rooms belong to the single building.
+- Deleting a room with booking history returns **409** so the booking history is preserved.
 - A booking can be cancelled; there is no update/edit operation.
 - User CRUD endpoints are available, and the database is seeded with `example user 1`, `example user 2`, and `example user 3`.
 - Creating a booking returns **201**. Cancelling a booking returns **200**, including when it was already cancelled.
+- Deleting a user with booking history returns **409** so the booking history is preserved.
 - Invalid input produces a validation response; a request with no matches succeeds with an empty collection.
 
 ## Design references
@@ -34,7 +38,7 @@ Do not consider accessibility, room resources, variable opening hours, or editin
 
 ## Agreed assumptions
 
-There is one building, opening hours use the server's configured timezone, and authentication is out of scope. Use the seeded users for bookings and accept a user ID when creating one. Booking creation returns 201; cancellation returns 200 and is idempotent. Keep the opening hours fixed every day. Do not add holiday calendars, variable schedules, resources, accessibility attributes, booking edits, or a frontend unless the interviewer expands the scope.
+There is one seeded building, and new rooms are assigned to it by the server. Opening hours use the server's configured timezone, and authentication is out of scope. Use the seeded users for bookings and accept a user ID when creating one. Booking creation returns 201; cancellation returns 200 and is idempotent. Reject deletion of users or rooms with booking history, preserving that history. Keep the opening hours fixed every day. Do not add holiday calendars, variable schedules, resources, accessibility attributes, booking edits, or a frontend unless the interviewer expands the scope.
 
 ## Suggested implementation plan
 
@@ -44,10 +48,11 @@ There is one building, opening hours use the server's configured timezone, and a
    Include validation tests that reject booking periods shorter than 15 minutes.
 4. **Implement the minimal schema, relationships, and seed data.** Add only the fields and foreign keys needed for the agreed behavior. Seed the three example users. Keep the fixed daily hours simple; do not introduce a weekly schedule model.
 5. **Add request validation and the availability query.** Use a Form Request for the date, times, a positive capacity, and a requested duration of at least 15 minutes. Find rooms with sufficient capacity and no active booking overlapping the requested interval. Use half-open interval logic: existing `starts_at < requested ends_at` and existing `ends_at > requested starts_at`.
-6. **Add user CRUD endpoints test-first.** Cover creating, listing, reading, updating, and deleting users, including validation and the chosen behavior when deleting a user with bookings.
-7. **Create and cancel bookings test-first.** Test successful creation with a seeded user (201), rejecting a conflict, cancellation (200), repeated cancellation (200), and ensuring a cancelled booking no longer blocks availability. Do not add booking update routes.
-8. **Keep Laravel responsibilities clear.** Use API routes, focused controllers, Form Requests, Eloquent relationships, and API Resources if response shaping warrants one. Avoid service/repository abstractions unless the implementation demonstrates a real need.
-9. **Validate the result.** Run the focused feature test first, then `docker compose exec app composer test`, `docker compose exec app composer test:integration`, `docker compose exec app composer lint`, and `docker compose exec app composer analyse` as time permits. Review the diff and verify the success, validation, boundary, conflict, user CRUD, and cancellation cases.
+6. **Add room CRUD endpoints test-first.** Cover creating, listing, reading, updating, and deleting rooms; validate names and positive capacities, assign new rooms to the single building, and reject deletion when booking history exists (409).
+7. **Add user CRUD endpoints test-first.** Cover creating, listing, reading, updating, and deleting users, including validation and rejecting deletion with booking history (409).
+8. **Create and cancel bookings test-first.** Test successful creation with a seeded user (201), rejecting a conflict, cancellation (200), repeated cancellation (200), and ensuring a cancelled booking no longer blocks availability. Do not add booking update routes.
+9. **Keep Laravel responsibilities clear.** Use API routes, focused controllers, Form Requests, Eloquent relationships, and API Resources if response shaping warrants one. Avoid service/repository abstractions unless the implementation demonstrates a real need.
+10. **Validate the result.** Run the focused feature test first, then `docker compose exec app composer test`, `docker compose exec app composer test:integration`, `docker compose exec app composer lint`, and `docker compose exec app composer analyse` as time permits. Review the diff and verify the success, validation, boundary, conflict, room/user CRUD, and cancellation cases.
 
 The availability route is expected to be similar to:
 
@@ -56,6 +61,9 @@ GET /api/rooms/availability?date=2026-11-29&time_from=10:00&time_to=11:30&max_ca
 ```
 
 Return a successful JSON collection of matching rooms, including an empty collection when none are available. Use the server's configured timezone to interpret the requested date and times. Agree the exact response fields before coding.
+
+Create bookings with `POST /api/bookings` using `room_id`, `user_id`, `date`, `time_from`, and `time_to`. Cancel with `DELETE /api/bookings/{booking}`; repeated cancellation remains successful. User CRUD is available at `/api/users`.
+Room CRUD is available at `/api/rooms` and `/api/rooms/{room}`; the server assigns rooms to the single building.
 
 ## Important edge cases
 
