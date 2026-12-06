@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Interview API
-  description: HTTP API for the Laravel interview starter. Example class API requests are logged to `.tmp/requests.log`.
+  description: HTTP API for room bookings, users, and example classes. Example class API requests are logged to `.tmp/requests.log`.
   version: 1.0.0
 servers:
   - url: /
@@ -30,6 +30,371 @@ paths:
                       - ok
               example:
                 status: ok
+  /api/rooms:
+    get:
+      operationId: listRooms
+      summary: List rooms
+      description: Returns rooms in the single building, ordered by ID.
+      tags:
+        - Rooms
+      responses:
+        "200":
+          description: The rooms in the building.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Room"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    post:
+      operationId: createRoom
+      summary: Create a room
+      description: Creates a room in the single building. The building ID is assigned by the server.
+      tags:
+        - Rooms
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoomInput"
+            example:
+              name: Conference Room
+              capacity: 8
+      responses:
+        "201":
+          description: The room was created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Room"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /api/rooms/{room}:
+    parameters:
+      - $ref: "#/components/parameters/RoomId"
+    get:
+      operationId: getRoom
+      summary: Get a room
+      tags:
+        - Rooms
+      responses:
+        "200":
+          description: The requested room.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Room"
+        "404":
+          $ref: "#/components/responses/ResourceNotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    put:
+      operationId: replaceRoom
+      summary: Replace a room's name and capacity
+      tags:
+        - Rooms
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoomInput"
+            example:
+              name: Updated Conference Room
+              capacity: 10
+      responses:
+        "200":
+          description: The room was updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Room"
+        "404":
+          $ref: "#/components/responses/ResourceNotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    patch:
+      operationId: updateRoom
+      summary: Update a room's name and capacity
+      tags:
+        - Rooms
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoomInput"
+            example:
+              name: Updated Conference Room
+              capacity: 10
+      responses:
+        "200":
+          description: The room was updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Room"
+        "404":
+          $ref: "#/components/responses/ResourceNotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    delete:
+      operationId: deleteRoom
+      summary: Delete a room
+      description: Rooms with any booking history cannot be deleted.
+      tags:
+        - Rooms
+      responses:
+        "204":
+          description: The room was deleted.
+        "404":
+          $ref: "#/components/responses/ResourceNotFound"
+        "409":
+          $ref: "#/components/responses/RoomBookingConflict"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /api/rooms/availability:
+    get:
+      operationId: listAvailableRooms
+      summary: Check room availability
+      description: Returns rooms in the single building that meet the capacity requirement and have no overlapping active booking. The requested period must last at least 15 minutes and stay within 09:00–20:00 in the configured application timezone.
+      tags:
+        - Rooms
+      parameters:
+        - name: date
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+          example: "2026-12-07"
+        - name: time_from
+          in: query
+          required: true
+          description: Start time in 24-hour HH:mm format.
+          schema:
+            type: string
+            pattern: "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+          example: "10:00"
+        - name: time_to
+          in: query
+          required: true
+          description: End time in 24-hour HH:mm format, at least 15 minutes after the start.
+          schema:
+            type: string
+            pattern: "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+          example: "11:00"
+        - name: max_capacity
+          in: query
+          required: true
+          description: Minimum room capacity.
+          schema:
+            type: integer
+            minimum: 1
+          example: 4
+      responses:
+        "200":
+          description: Matching rooms, or an empty array when none are available.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Room"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /api/bookings:
+    post:
+      operationId: createBooking
+      summary: Create a room booking
+      description: Creates a booking for an existing room and user. A room cannot have overlapping active bookings; adjacent bookings are allowed.
+      tags:
+        - Bookings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BookingInput"
+            example:
+              room_id: 1
+              user_id: 1
+              date: "2026-12-07"
+              time_from: "10:00"
+              time_to: "11:00"
+      responses:
+        "201":
+          description: The booking was created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Booking"
+        "404":
+          $ref: "#/components/responses/ResourceNotFound"
+        "409":
+          $ref: "#/components/responses/BookingConflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /api/bookings/{booking}:
+    parameters:
+      - $ref: "#/components/parameters/BookingId"
+    delete:
+      operationId: cancelBooking
+      summary: Cancel a booking
+      description: Marks the booking as cancelled. Repeating the request for an already-cancelled booking also succeeds.
+      tags:
+        - Bookings
+      responses:
+        "200":
+          description: The booking, including its cancellation timestamp.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Booking"
+        "404":
+          $ref: "#/components/responses/ResourceNotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /api/users:
+    get:
+      operationId: listUsers
+      summary: List users
+      tags:
+        - Users
+      responses:
+        "200":
+          description: Users ordered by ID.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/User"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    post:
+      operationId: createUser
+      summary: Create a user
+      tags:
+        - Users
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserInput"
+            example:
+              name: Example API User
+      responses:
+        "201":
+          description: The user was created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /api/users/{user}:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    get:
+      operationId: getUser
+      summary: Get a user
+      tags:
+        - Users
+      responses:
+        "200":
+          description: The requested user.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "404":
+          $ref: "#/components/responses/ResourceNotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    put:
+      operationId: replaceUser
+      summary: Replace a user's name
+      tags:
+        - Users
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserInput"
+            example:
+              name: Updated API User
+      responses:
+        "200":
+          description: The user was updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "404":
+          $ref: "#/components/responses/ResourceNotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    patch:
+      operationId: updateUser
+      summary: Update a user's name
+      tags:
+        - Users
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserInput"
+            example:
+              name: Updated API User
+      responses:
+        "200":
+          description: The user was updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "404":
+          $ref: "#/components/responses/ResourceNotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    delete:
+      operationId: deleteUser
+      summary: Delete a user
+      description: Users with any booking history cannot be deleted.
+      tags:
+        - Users
+      responses:
+        "204":
+          description: The user was deleted.
+        "404":
+          $ref: "#/components/responses/ResourceNotFound"
+        "409":
+          $ref: "#/components/responses/UserBookingConflict"
+        "500":
+          $ref: "#/components/responses/ServerError"
   /api/example-classes:
     get:
       operationId: listExampleClasses
@@ -156,6 +521,33 @@ paths:
           $ref: "#/components/responses/ServerError"
 components:
   parameters:
+    BookingId:
+      name: booking
+      in: path
+      required: true
+      description: The auto-generated unique booking ID.
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+    RoomId:
+      name: room
+      in: path
+      required: true
+      description: The auto-generated unique room ID.
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+    UserId:
+      name: user
+      in: path
+      required: true
+      description: The auto-generated unique user ID.
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
     ExampleClassId:
       name: id
       in: path
@@ -166,6 +558,159 @@ components:
         format: int64
         minimum: 1
   schemas:
+    User:
+      type: object
+      required:
+        - id
+        - name
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: integer
+          format: int64
+          readOnly: true
+          example: 1
+        name:
+          type: string
+          maxLength: 50
+          example: example user 1
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+    UserInput:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 50
+          example: Example API User
+    Room:
+      type: object
+      required:
+        - id
+        - building_id
+        - name
+        - capacity
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: integer
+          format: int64
+          readOnly: true
+        building_id:
+          type: integer
+          format: int64
+        name:
+          type: string
+          maxLength: 100
+        capacity:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+    RoomInput:
+      type: object
+      required:
+        - name
+        - capacity
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          example: Conference Room
+        capacity:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+          example: 8
+    Booking:
+      type: object
+      required:
+        - id
+        - room_id
+        - user_id
+        - starts_at
+        - ends_at
+        - cancelled_at
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: integer
+          format: int64
+          readOnly: true
+        room_id:
+          type: integer
+          format: int64
+        user_id:
+          type: integer
+          format: int64
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        cancelled_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+    BookingInput:
+      type: object
+      required:
+        - room_id
+        - user_id
+        - date
+        - time_from
+        - time_to
+      properties:
+        room_id:
+          type: integer
+          minimum: 1
+          example: 1
+        user_id:
+          type: integer
+          minimum: 1
+          example: 1
+        date:
+          type: string
+          format: date
+          example: "2026-12-07"
+        time_from:
+          type: string
+          pattern: "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+          example: "10:00"
+        time_to:
+          type: string
+          pattern: "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+          description: Must be after time_from, at least 15 minutes later, and no later than 20:00. time_from must be at or after 09:00.
+          example: "11:00"
     ExampleClass:
       type: object
       required:
@@ -208,6 +753,38 @@ components:
             items:
               type: string
   responses:
+    ResourceNotFound:
+      description: The requested booking or user does not exist.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            message: No query results for model.
+    BookingConflict:
+      description: The room has an overlapping active booking.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            message: The room is already booked for part of this period.
+    UserBookingConflict:
+      description: The user cannot be deleted because booking history exists.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            message: A user with booking history cannot be deleted.
+    RoomBookingConflict:
+      description: The room cannot be deleted because booking history exists.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            message: A room with booking history cannot be deleted.
     NotFound:
       description: No example class exists with the requested ID.
       content:

@@ -8,6 +8,169 @@ Accept: application/json
 GET {{baseUrl}}/up
 Accept: application/json
 
+### Create a room in the single building
+# @name createRoom
+POST {{baseUrl}}/api/rooms
+Accept: application/json
+Content-Type: application/json
+
+{
+  "name": "REST Client Example Room",
+  "capacity": 4
+}
+
+### List rooms
+GET {{baseUrl}}/api/rooms
+Accept: application/json
+
+### Get the room created above
+GET {{baseUrl}}/api/rooms/{{createRoom.response.body.$.id}}
+Accept: application/json
+
+### Update the room created above
+PATCH {{baseUrl}}/api/rooms/{{createRoom.response.body.$.id}}
+Accept: application/json
+Content-Type: application/json
+
+{
+  "name": "Updated REST Client Example Room",
+  "capacity": 6
+}
+
+### Check room availability (requires at least 15 minutes within 09:00-20:00)
+GET {{baseUrl}}/api/rooms/availability?date=2026-12-07&time_from=10:00&time_to=11:00&max_capacity=4
+Accept: application/json
+
+### Reject an availability request shorter than 15 minutes
+GET {{baseUrl}}/api/rooms/availability?date=2026-12-07&time_from=10:00&time_to=10:14&max_capacity=4
+Accept: application/json
+
+### Create a user for booking examples
+# @name createBookingUser
+POST {{baseUrl}}/api/users
+Accept: application/json
+Content-Type: application/json
+
+{
+  "name": "Booking API Example"
+}
+
+### List users
+GET {{baseUrl}}/api/users
+Accept: application/json
+
+### Get the user created above
+GET {{baseUrl}}/api/users/{{createBookingUser.response.body.$.id}}
+Accept: application/json
+
+### Update the booking example user
+PATCH {{baseUrl}}/api/users/{{createBookingUser.response.body.$.id}}
+Accept: application/json
+Content-Type: application/json
+
+{
+  "name": "Updated Booking API Example"
+}
+
+### Create a booking using the room created above
+# @name createBooking
+POST {{baseUrl}}/api/bookings
+Accept: application/json
+Content-Type: application/json
+
+{
+  "room_id": {{createRoom.response.body.$.id}},
+  "user_id": {{createBookingUser.response.body.$.id}},
+  "date": "2026-12-07",
+  "time_from": "10:00",
+  "time_to": "11:00"
+}
+
+### Reject a booking shorter than 15 minutes (422)
+POST {{baseUrl}}/api/bookings
+Accept: application/json
+Content-Type: application/json
+
+{
+  "room_id": {{createRoom.response.body.$.id}},
+  "user_id": {{createBookingUser.response.body.$.id}},
+  "date": "2026-12-07",
+  "time_from": "10:00",
+  "time_to": "10:14"
+}
+
+### Reject a conflicting booking request (409)
+POST {{baseUrl}}/api/bookings
+Accept: application/json
+Content-Type: application/json
+
+{
+  "room_id": {{createRoom.response.body.$.id}},
+  "user_id": {{createBookingUser.response.body.$.id}},
+  "date": "2026-12-07",
+  "time_from": "10:30",
+  "time_to": "11:30"
+}
+
+### Reject deleting a room with booking history (409)
+DELETE {{baseUrl}}/api/rooms/{{createRoom.response.body.$.id}}
+Accept: application/json
+
+### Reject deleting a user with booking history (409)
+DELETE {{baseUrl}}/api/users/{{createBookingUser.response.body.$.id}}
+Accept: application/json
+
+### Cancel the booking (200)
+DELETE {{baseUrl}}/api/bookings/{{createBooking.response.body.$.id}}
+Accept: application/json
+
+### Cancel the same booking again (still 200)
+DELETE {{baseUrl}}/api/bookings/{{createBooking.response.body.$.id}}
+Accept: application/json
+
+### Rebook the cancelled period
+# @name recreateBooking
+POST {{baseUrl}}/api/bookings
+Accept: application/json
+Content-Type: application/json
+
+{
+  "room_id": {{createRoom.response.body.$.id}},
+  "user_id": {{createBookingUser.response.body.$.id}},
+  "date": "2026-12-07",
+  "time_from": "10:00",
+  "time_to": "11:00"
+}
+
+### Create a disposable user for the delete example
+# @name createDisposableUser
+POST {{baseUrl}}/api/users
+Accept: application/json
+Content-Type: application/json
+
+{
+  "name": "Disposable API Example"
+}
+
+### Create a disposable room for the delete example
+# @name createDisposableRoom
+POST {{baseUrl}}/api/rooms
+Accept: application/json
+Content-Type: application/json
+
+{
+  "name": "Disposable REST Client Room",
+  "capacity": 1
+}
+
+### Delete the disposable room (204)
+DELETE {{baseUrl}}/api/rooms/{{createDisposableRoom.response.body.$.id}}
+Accept: application/json
+
+### Delete the disposable user (204)
+DELETE {{baseUrl}}/api/users/{{createDisposableUser.response.body.$.id}}
+Accept: application/json
+
 @exampleClassId = 1
 
 ### List example classes
